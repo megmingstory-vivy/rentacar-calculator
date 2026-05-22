@@ -21,7 +21,8 @@ function toCount(value: unknown): number {
 
 function toInsurance(value: unknown): boolean {
   const text = toSafeString(value);
-  return text.includes("加入") || text.includes("有");
+
+  return text === "加入する" || text === "加入" || text === "有";
 }
 
 export function parseReservationRow(row: CsvRow, index: number): Reservation {

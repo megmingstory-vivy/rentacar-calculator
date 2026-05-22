@@ -1,3 +1,4 @@
+// rentacar-calculator\frontend\app\types\reservation.ts
 export type CsvRow = {
   送信日時?: string;
   "貸出・返却場所"?: string;

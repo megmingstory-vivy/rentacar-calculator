@@ -201,6 +201,43 @@ function getDominantSeasonIn24hBlock(blockStart: Date): SeasonType {
   return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] as SeasonType;
 }
 
+function getDominantSeasonInHours(blockStart: Date, hours: number): SeasonType {
+  const counts: Record<SeasonType, number> = {
+    weekday: 0,
+    weekend: 0,
+    high: 0,
+    top: 0,
+  };
+
+  for (let h = 0; h < hours; h++) {
+    const d = new Date(blockStart.getTime() + h * 60 * 60 * 1000);
+    const season = getSeason(d);
+    counts[season] += 1;
+  }
+
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] as SeasonType;
+}
+
+function getSeasonHourCounts(
+  blockStart: Date,
+  hours: number,
+): Record<SeasonType, number> {
+  const counts: Record<SeasonType, number> = {
+    weekday: 0,
+    weekend: 0,
+    high: 0,
+    top: 0,
+  };
+
+  for (let h = 0; h < hours; h++) {
+    const d = new Date(blockStart.getTime() + h * 60 * 60 * 1000);
+    const season = getSeason(d);
+    counts[season] += 1;
+  }
+
+  return counts;
+}
+
 function includesTopSeasonOrNewYearRestriction(
   start: Date,
   hoursTotal: number,
@@ -394,25 +431,53 @@ export function calculatePrice(reservation: Reservation): PricingResult {
     });
 
     if (extraHours > 0) {
-      const season = fullDays === 0 ? getSeason(start) : getSeason(end);
-      const hourPrice = priceRows[season].hour;
-      const dayPrice = priceRows[season].day;
+      const extraStart =
+        fullDays === 0
+          ? start
+          : new Date(start.getTime() + fullDays * 24 * 60 * 60 * 1000);
 
-      const hourlyAmount = hourPrice * extraHours;
+      const seasonHourCounts = getSeasonHourCounts(extraStart, extraHours);
 
-      if (hourlyAmount > dayPrice) {
-        basePrice += dayPrice;
+      let hourlyAmountTotal = 0;
+
+      (Object.keys(seasonHourCounts) as SeasonType[]).forEach((season) => {
+        const hours = seasonHourCounts[season];
+
+        if (hours === 0) return;
+
+        const hourPrice = priceRows[season].hour;
+        const amount = hourPrice * hours;
+
+        hourlyAmountTotal += amount;
+      });
+
+      const dominantSeason = getDominantSeasonInHours(extraStart, extraHours);
+
+      const dominantDayPrice = priceRows[dominantSeason].day;
+
+      // 時間料金より1日料金のほうが安い場合
+      if (hourlyAmountTotal >= dominantDayPrice) {
+        basePrice += dominantDayPrice;
 
         breakdown.push({
-          label: `${seasonLabelMap[season]}　時間料金:1日料金適用（10時間を超えると1日料金のほうが安くなるため）`,
-          amount: dayPrice,
+          label: `${seasonLabelMap[dominantSeason]}　時間料金:1日料金適用（時間料金合計より1日料金のほうが安くなるため）`,
+          amount: dominantDayPrice,
         });
       } else {
-        basePrice += hourlyAmount;
+        (Object.keys(seasonHourCounts) as SeasonType[]).forEach((season) => {
+          const hours = seasonHourCounts[season];
 
-        breakdown.push({
-          label: `${seasonLabelMap[season]}　${formatCurrency(hourPrice)}円×${extraHours}時間`,
-          amount: hourlyAmount,
+          if (hours === 0) return;
+
+          const hourPrice = priceRows[season].hour;
+          const amount = hourPrice * hours;
+
+          basePrice += amount;
+
+          breakdown.push({
+            label: `${seasonLabelMap[season]}　${formatCurrency(hourPrice)}円×${hours}時間`,
+            amount,
+          });
         });
       }
     }
