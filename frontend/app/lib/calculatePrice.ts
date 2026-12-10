@@ -8,6 +8,7 @@ import type {
   SeasonType,
 } from "../types/pricing";
 import { CAR_CLASS_MAP, PRICE_TABLE } from "../lib/pricingTable";
+import { isHoliday } from "@holiday-jp/holiday_jp";
 
 function formatCurrency(value: number): string {
   return value.toLocaleString("ja-JP");
@@ -136,9 +137,11 @@ function getCarClass(carType: string): CarClass {
   throw new Error(`未対応の車種です: ${carType}`);
 }
 
-function isWeekend(date: Date): boolean {
+// 土日・祝日（振替休日・国民の休日を含む）なら true
+// 祝日データは @holiday-jp/holiday_jp パッケージから取得する（年1回程度パッケージを更新すること）
+function isWeekendOrHoliday(date: Date): boolean {
   const day = date.getDay();
-  return day === 0 || day === 6;
+  return day === 0 || day === 6 || isHoliday(date);
 }
 
 function formatYmd(date: Date): string {
@@ -157,6 +160,9 @@ function getSeason(date: Date): SeasonType {
   const topRanges = [
     ["2026-05-01", "2026-05-06"],
     ["2026-08-07", "2026-08-16"],
+    // 2027年
+    ["2027-05-01", "2027-05-05"], // GW
+    ["2027-08-06", "2027-08-15"], // お盆・夏休み
   ] as const;
 
   const highRanges = [
@@ -168,7 +174,15 @@ function getSeason(date: Date): SeasonType {
     ["2026-09-11", "2026-09-13"],
     ["2026-09-19", "2026-09-23"],
     ["2026-10-09", "2026-10-12"],
-    ["2026-12-26", "2027-01-03"],
+    ["2026-12-26", "2027-01-03"], // 年末年始
+    // 2027年
+    ["2027-03-20", "2027-04-04"], // 春休み
+    ["2027-04-24", "2027-04-30"], // GW
+    ["2027-07-17", "2027-08-05"], // 夏休み①
+    ["2027-08-16", "2027-08-31"], // 夏休み②
+    ["2027-09-18", "2027-09-26"], // シルバーウィーク
+    ["2027-10-08", "2027-10-11"], // 10月連休
+    ["2027-12-25", "2028-01-03"], // 年末年始
   ] as const;
 
   for (const [start, end] of topRanges) {
@@ -179,7 +193,7 @@ function getSeason(date: Date): SeasonType {
     if (isInRange(date, start, end)) return "high";
   }
 
-  return isWeekend(date) ? "weekend" : "weekday";
+  return isWeekendOrHoliday(date) ? "weekend" : "weekday";
 }
 
 // 24時間ブロック内の曜日別時間を集計する関数
@@ -251,6 +265,7 @@ function includesTopSeasonOrNewYearRestriction(
     if (getSeason(blockStart) === "top") return true;
     if (ymd >= "2025-12-31" && ymd <= "2026-01-02") return true;
     if (ymd >= "2026-12-31" && ymd <= "2027-01-02") return true;
+    if (ymd >= "2027-12-31" && ymd <= "2028-01-02") return true;
   }
 
   return false;

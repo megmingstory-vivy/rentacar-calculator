@@ -878,6 +878,14 @@ export default function UploadPage() {
   return (
     <main className="min-h-screen bg-slate-100 px-6 py-10">
       <div className="mx-auto max-w-5xl">
+        {/* お知らせ */}
+        <div
+          role="status"
+          className="mb-8 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm font-semibold text-amber-900"
+        >
+          2027年のスケジュール反映と微調整を行いました。料金計算等不具合ある場合はご連絡ください。
+        </div>
+
         <p className="mb-4 text-sm font-extrabold tracking-wide text-slate-700">
           RENTACAR CALCULATOR
         </p>
